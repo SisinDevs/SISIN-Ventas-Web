@@ -11,13 +11,9 @@ const ACTIVITY_TYPES = ['llamada', 'visita', 'mail', 'tarea', 'nota'];
 
 const state = { user: null, role: null, view: 'dashboard', companies: [] };
 // soporte (personal de sistemas) puede todo lo del admin
+const ROLE_LABELS = { admin: 'Administrador', vendedor: 'Vendedor', soporte: 'Soporte' };
 const isAdmin = () => ['admin', 'soporte'].includes(state.role);
 
-// Logo: si public/logo.png existe se muestra; si no, queda el texto "SISIN CRM".
-document.querySelectorAll('img.logo').forEach((img) => {
-    const ok = () => img.closest('.brand')?.classList.add('has-logo');
-    if (img.complete && img.naturalWidth) ok(); else img.addEventListener('load', ok);
-});
 
 // ---------- red ----------
 async function api(method, url, body) {
@@ -84,7 +80,7 @@ function showLogin() {
 async function enterApp(user, role) {
     state.user = user; state.role = role;
     $('#login-view').hidden = true; $('#app').hidden = false;
-    $('#whoami').textContent = `${user} (${role})`;
+    $('#whoami').innerHTML = `<b>${esc(user)}</b><small>${esc(ROLE_LABELS[role] || role)}</small>`;
     $('#nav-users').hidden = !isAdmin();
     go(state.view);
 }
@@ -310,7 +306,7 @@ async function loadTasks() {
     $('#task-list').innerHTML = tasks.map((a) => {
         const overdue = a.due_date && a.due_date < today();
         return `<div class="item ${overdue ? 'overdue' : ''}"><div><span class="t">${esc(a.title)}</span>
-            <small><a href="#" data-company="${a.company_id}" style="color:var(--accent)">${esc(a.companyName)}</a> · ${esc(a.type)}${a.due_date ? ' · vence ' + esc(a.due_date) : ''}${overdue ? ' · VENCIDA' : ''}</small></div>
+            <small><a href="#" data-company="${a.company_id}" class="link">${esc(a.companyName)}</a> · ${esc(a.type)}${a.due_date ? ' · vence ' + esc(a.due_date) : ''}${overdue ? ' · VENCIDA' : ''}</small></div>
             <button class="btn small" data-done="${a.id}">Hecha</button></div>`;
     }).join('') || '<div class="empty">No hay tareas pendientes 🎉</div>';
 }
@@ -342,7 +338,7 @@ $('#btn-new-user').onclick = guard(async () => {
 });
 
 // ---------- reportes (dashboard) ----------
-const SERIES = { a: '#3987e5', b: '#d95926' }; // categóricas validadas para fondo oscuro (blue / orange)
+const SERIES = { a: '#7fa6d6', b: '#f3d042' }; // azul y amarillo SISIN: distinguibles entre sí y con contraste sobre el marino
 const num = (n) => Number(n).toLocaleString('es-AR');
 const monthLabel = (key, withYear) => {
     const [y, m] = key.split('-').map(Number);
@@ -457,8 +453,8 @@ async function loadDashboard() {
     cards.push(goalsCard(r.goals));
     const wl = r.monthly, wlTotal = wl.reduce((a, m) => a + m.ganados + m.perdidos, 0);
     cards.push(card('Negocios ganados vs perdidos', `Por mes de cierre, ${per}`,
-        wlTotal ? `<div class="legend"><span><i style="background:${SERIES.a}"></i>Ganados</span><span><i style="background:${SERIES.b}"></i>Perdidos</span></div>`
-            + columnChart(wl, [{ key: 'ganados', label: 'Ganados', color: SERIES.a }, { key: 'perdidos', label: 'Perdidos', color: SERIES.b }], { withYear: true })
+        wlTotal ? `<div class="legend"><span><i style="background:${SERIES.b}"></i>Ganados</span><span><i style="background:${SERIES.a}"></i>Perdidos</span></div>`
+            + columnChart(wl, [{ key: 'ganados', label: 'Ganados', color: SERIES.b }, { key: 'perdidos', label: 'Perdidos', color: SERIES.a }], { withYear: true })
             + tableView(['Mes', 'Ganados', 'Perdidos'], wl.map((m) => [monthLabel(m.month, true), m.ganados, m.perdidos])) : noData));
 
     const altasTotal = wl.reduce((a, m) => a + m.altas, 0);
