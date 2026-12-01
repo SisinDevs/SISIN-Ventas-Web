@@ -1,0 +1,17 @@
+{
+  "name": "sisin-crm",
+  "version": "0.1.0",
+  "description": "CRM interno de SISIN Seguridad: prospectos, clientes, pipeline y servicios.",
+  "main": "server.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node --env-file-if-exists=.env server.js",
+    "test": "node --env-file-if-exists=.env --test"
+  },
+  "dependencies": {
+    "express": "^4.21.1",
+    "express-mysql-session": "^3.0.3",
+    "express-session": "^1.18.1",
+    "mysql2": "^3.11.5"
+  }
+}

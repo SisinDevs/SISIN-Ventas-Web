@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>SISIN CRM</title>
+<link rel="icon" href="logo.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<section id="login-view" hidden>
+    <form id="login-form" class="login-card" autocomplete="on">
+        <div class="brand login-brand">
+            <span class="logo-wrap"><img class="logo" src="logo.png" alt="SISIN Seguridad"></span>
+            <h1 class="wordmark"><b>SISIN</b> <span>CRM</span></h1>
+        </div>
+        <p class="muted">Acceso interno</p>
+        <label>Usuario<input name="username" autocomplete="username" required autofocus></label>
+        <label>Contraseña<input name="password" type="password" autocomplete="current-password" required></label>
+        <p id="login-error" class="error" role="alert"></p>
+        <button class="btn primary" type="submit">Ingresar</button>
+    </form>
+</section>
+
+<div id="app" hidden>
+    <aside class="sidebar">
+        <div class="brand">
+            <span class="logo-wrap"><img class="logo" src="logo.png" alt="SISIN Seguridad"></span>
+            <span class="wordmark"><b>SISIN</b> <span>CRM</span></span>
+        </div>
+        <nav id="nav">
+            <button data-view="dashboard" class="active">Reportes</button>
+            <button data-view="pipeline">Pipeline</button>
+            <button data-view="companies">Empresas</button>
+            <button data-view="tasks">Tareas <span id="tasks-badge" class="badge" hidden></span></button>
+            <button data-view="users" id="nav-users" hidden>Usuarios</button>
+        </nav>
+        <div class="sidebar-foot">
+            <span id="whoami" class="muted"></span>
+            <button class="btn small" id="btn-password">Cambiar contraseña</button>
+            <button class="btn small" id="btn-logout">Salir</button>
+        </div>
+    </aside>
+
+    <main class="main">
+        <section id="view-dashboard" class="view">
+            <header class="view-head">
+                <h2>Reportes</h2>
+                <div class="filters inline">
+                    <label class="inline-label">Período
+                        <select id="report-range" aria-label="Período">
+                            <option value="3">Últimos 3 meses</option>
+                            <option value="6">Últimos 6 meses</option>
+                            <option value="12" selected>Últimos 12 meses</option>
+                        </select>
+                    </label>
+                    <button class="btn" id="btn-export">Exportar CSV</button>
+                </div>
+            </header>
+            <div id="dash-kpis" class="cards kpis"></div>
+            <div id="dash-grid" class="dash-grid"></div>
+        </section>
+
+        <section id="view-pipeline" class="view" hidden>
+            <header class="view-head">
+                <h2>Pipeline</h2>
+                <div class="filters inline">
+                    <label class="inline-label">Vendedor
+                        <select id="deal-seller-filter" aria-label="Filtrar por vendedor"><option value="">Todos</option></select>
+                    </label>
+                    <button class="btn primary" id="btn-new-deal">+ Negocio</button>
+                </div>
+            </header>
+            <div id="summary" class="cards"></div>
+            <div id="board" class="board"></div>
+        </section>
+
+        <section id="view-companies" class="view" hidden>
+            <header class="view-head">
+                <h2>Empresas</h2>
+                <button class="btn primary" id="btn-new-company">+ Empresa</button>
+            </header>
+            <div class="filters">
+                <input id="company-search" type="search" placeholder="Buscar por nombre, CUIT, ciudad, contacto…">
+                <select id="company-type">
+                    <option value="">Todas</option>
+                    <option value="prospecto">Prospectos</option>
+                    <option value="cliente">Clientes</option>
+                    <option value="inactivo">Inactivas</option>
+                </select>
+            </div>
+            <div class="table-wrap"><table id="company-table"></table></div>
+        </section>
+
+        <section id="view-tasks" class="view" hidden>
+            <header class="view-head"><h2>Tareas pendientes</h2></header>
+            <div id="task-list" class="list"></div>
+        </section>
+
+        <section id="view-users" class="view" hidden>
+            <header class="view-head">
+                <h2>Usuarios</h2>
+                <button class="btn primary" id="btn-new-user">+ Usuario</button>
+            </header>
+            <div class="table-wrap"><table id="user-table"></table></div>
+        </section>
+    </main>
+</div>
+
+<dialog id="detail-dialog" class="wide"></dialog>
+<dialog id="form-dialog"></dialog>
+<dialog id="confirm-dialog">
+    <form method="dialog">
+        <p id="confirm-text"></p>
+        <div class="row-end">
+            <button class="btn" value="no">Cancelar</button>
+            <button class="btn danger" value="yes">Confirmar</button>
+        </div>
+    </form>
+</dialog>
+<div id="toast" role="status"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
