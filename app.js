@@ -332,7 +332,7 @@ $('#user-table').addEventListener('click', guard(async (e) => {
 $('#btn-new-user').onclick = guard(async () => {
     const v = await formBox('Nuevo usuario', [
         { name: 'username', label: 'Usuario', required: true },
-        { name: 'role', label: 'Rol', type: 'select', options: [['vendedor', 'Vendedor'], ['admin', 'Admin']] },
+        { name: 'role', label: 'Rol', type: 'select', options: [['vendedor', 'Vendedor'], ['soporte', 'Soporte'], ['admin', 'Admin']] },
         { name: 'password', label: 'Contraseña (mín. 8)', type: 'password', required: true, full: true }
     ], { role: 'vendedor' });
     if (!v) return;
