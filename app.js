@@ -10,6 +10,8 @@ const SOURCES = ['Referido', 'Web', 'Llamado entrante', 'Visita', 'Redes', 'Otro
 const ACTIVITY_TYPES = ['llamada', 'visita', 'mail', 'tarea', 'nota'];
 
 const state = { user: null, role: null, view: 'dashboard', companies: [] };
+// soporte (personal de sistemas) puede todo lo del admin
+const isAdmin = () => ['admin', 'soporte'].includes(state.role);
 
 // Logo: si public/logo.png existe se muestra; si no, queda el texto "SISIN CRM".
 document.querySelectorAll('img.logo').forEach((img) => {
@@ -83,7 +85,7 @@ async function enterApp(user, role) {
     state.user = user; state.role = role;
     $('#login-view').hidden = true; $('#app').hidden = false;
     $('#whoami').textContent = `${user} (${role})`;
-    $('#nav-users').hidden = role !== 'admin';
+    $('#nav-users').hidden = !isAdmin();
     go(state.view);
 }
 
@@ -235,7 +237,7 @@ async function openCompany(id) {
         <div class="detail-head">
             <div><h2>${esc(c.name)} <span class="tag ${c.type}">${c.type}</span></h2><span class="muted">Cargado por ${esc(c.owner || '—')}</span></div>
             <div><button class="btn small" data-act="edit-company">Editar</button>
-                ${state.role === 'admin' ? '<button class="btn small danger" data-act="del-company">Borrar</button>' : ''}
+                ${isAdmin() ? '<button class="btn small danger" data-act="del-company">Borrar</button>' : ''}
                 <button class="btn small" data-act="close">Cerrar</button></div>
         </div>
         <div class="kv">${kv('CUIT', c.cuit)}${kv('Teléfono', c.phone)}${kv('Email', c.email)}${kv('Domicilio', c.address)}${kv('Localidad', c.city)}${kv('Origen', c.source)}</div>
@@ -407,7 +409,7 @@ const noData = '<div class="empty">Todavía no hay datos para este período</div
 
 // Metas del mes: monto ganado por vendedor contra su meta (la edita solo el admin)
 function goalsCard(g) {
-    const admin = state.role === 'admin';
+    const admin = isAdmin();
     const body = g.rows.length ? g.rows.map((row) => {
         const pct = row.target ? Math.round((row.achieved / row.target) * 100) : null;
         const fill = row.target ? Math.min(100, (row.achieved / row.target) * 100) : 0;
