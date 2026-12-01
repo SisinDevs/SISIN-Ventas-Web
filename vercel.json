@@ -4,6 +4,6 @@
   "installCommand": "",
   "outputDirectory": ".",
   "rewrites": [
-    { "source": "/api/:path*", "destination": "https://CAMBIAR-POR-DOMINIO-DEL-BACK/api/:path*" }
+    { "source": "/api/:path*", "destination": "https://ventas.api.seguridadsisin.com.ar/api/:path*" }
   ]
 }
