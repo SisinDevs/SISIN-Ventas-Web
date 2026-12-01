@@ -9,9 +9,17 @@ const SERVICE_TYPES = ['Alarma monitoreada', 'Alarma autónoma', 'CCTV', 'VMS', 
 const SOURCES = ['Referido', 'Web', 'Llamado entrante', 'Visita', 'Redes', 'Otro'];
 const ACTIVITY_TYPES = ['llamada', 'visita', 'mail', 'tarea', 'nota'];
 
-const state = { user: null, role: null, view: 'dashboard', companies: [] };
+const state = { user: null, role: null, names: {}, sellers: [], view: 'dashboard', companies: [] };
 // soporte (personal de sistemas) puede todo lo del admin
 const ROLE_LABELS = { admin: 'Administrador', vendedor: 'Vendedor', soporte: 'Soporte' };
+// nombre para mostrar (viene de RRHH/Keycloak); el DNI queda solo como identificador
+const who = (u) => (u && state.names[u]) || u || '';
+async function loadNames() {
+    state.sellers = await api('GET', '/api/sellers');
+    state.names = Object.fromEntries(state.sellers.filter((s) => s.name).map((s) => [s.username, s.name]));
+    return state.sellers;
+}
+const emptyState = (title, text) => `<div class="empty-state"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11l2 2 4-4"/><rect x="3" y="3" width="18" height="18" rx="3"/></svg><b>${esc(title)}</b><p>${esc(text)}</p></div>`;
 const isAdmin = () => ['admin', 'soporte'].includes(state.role);
 
 
@@ -77,10 +85,14 @@ function showLogin() {
     $('#app').hidden = true; $('#login-view').hidden = false;
     $('#detail-dialog').open && $('#detail-dialog').close();
 }
-async function enterApp(user, role) {
+async function enterApp(user, role, name) {
     state.user = user; state.role = role;
+    if (name) state.names[user] = name;
     $('#login-view').hidden = true; $('#app').hidden = false;
-    $('#whoami').innerHTML = `<b>${esc(user)}</b><small>${esc(ROLE_LABELS[role] || role)}</small>`;
+    await loadNames().catch(() => {});
+    const display = who(user);
+    const initials = display.split(/\s+/).filter((w) => /^\p{L}/u.test(w)).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || display.slice(0, 2);
+    $('#whoami').innerHTML = `<span class="avatar" aria-hidden="true">${esc(initials)}</span><span class="who"><b>${esc(display)}</b><small>${esc(ROLE_LABELS[role] || role)}</small></span>`;
     $('#nav-users').hidden = !isAdmin();
     go(state.view);
 }
@@ -91,20 +103,10 @@ $('#login-form').addEventListener('submit', async (e) => {
     try {
         const r = await api('POST', '/api/login', { username: fd.get('username'), password: fd.get('password') });
         $('#login-error').textContent = ''; e.target.reset();
-        enterApp(r.user, r.role);
+        enterApp(r.user, r.role, r.name);
     } catch (err) { $('#login-error').textContent = err.message; }
 });
 $('#btn-logout').onclick = async () => { await api('POST', '/api/logout').catch(() => {}); showLogin(); };
-$('#btn-password').onclick = guard(async () => {
-    const v = await formBox('Cambiar contraseña', [
-        { name: 'current', label: 'Contraseña actual', type: 'password', required: true, full: true },
-        { name: 'next', label: 'Nueva contraseña (mín. 8)', type: 'password', required: true, full: true }
-    ]);
-    if (!v) return;
-    await api('POST', '/api/account/password', v);
-    toast('Contraseña actualizada');
-});
-
 // ---------- navegación ----------
 const loaders = { dashboard: loadDashboard, pipeline: loadPipeline, companies: loadCompanies, tasks: loadTasks, users: loadUsers };
 function go(view) {
@@ -125,8 +127,8 @@ async function refreshBadge() {
 
 // usuarios que pueden figurar como vendedor de un negocio
 async function sellerOptions() {
-    state.sellers = await api('GET', '/api/sellers');
-    return [['', 'Sin asignar'], ...state.sellers.map((s) => [s, s])];
+    await loadNames();
+    return [['', 'Sin asignar'], ...state.sellers.map((s) => [s.username, s.name || s.username])];
 }
 
 async function companyOptions() {
@@ -136,11 +138,11 @@ async function companyOptions() {
 
 // ---------- pipeline ----------
 async function loadPipeline() {
-    const [s, allDeals, sellers] = await Promise.all([api('GET', '/api/summary'), api('GET', '/api/deals'), api('GET', '/api/sellers')]);
+    const [s, allDeals, sellers] = await Promise.all([api('GET', '/api/summary'), api('GET', '/api/deals'), loadNames()]);
     const filter = $('#deal-seller-filter');
     const wanted = filter.value;
     filter.innerHTML = '<option value="">Todos</option><option value="__none">Sin asignar</option>'
-        + sellers.map((u) => `<option value="${esc(u)}">${esc(u)}</option>`).join('');
+        + sellers.map((u) => `<option value="${esc(u.username)}">${esc(u.name || u.username)}</option>`).join('');
     filter.value = [...filter.options].some((o) => o.value === wanted) ? wanted : '';
     const deals = allDeals.filter((d) => !filter.value || (filter.value === '__none' ? !d.seller : d.seller === filter.value));
     $('#summary').innerHTML = [
@@ -155,7 +157,7 @@ async function loadPipeline() {
                 <span class="co" data-company="${d.company_id}">${esc(d.companyName)}</span>
                 <span>${esc(d.title)}</span>
                 <small class="muted">${esc([d.service_type, d.amount != null ? money(d.amount) : '', d.expected_close ? 'cierre ' + d.expected_close : ''].filter(Boolean).join(' · ') || '—')}</small>
-                <small class="muted">Vendedor: ${esc(d.seller || 'sin asignar')}</small>
+                <small class="muted">Vendedor: ${esc(who(d.seller) || 'sin asignar')}</small>
                 <select data-deal="${d.id}" aria-label="Etapa">${Object.entries(STAGES).map(([k, l]) => `<option value="${k}" ${k === d.stage ? 'selected' : ''}>${l}</option>`).join('')}</select>
             </div>`).join('') || '<div class="empty">—</div>'}</div>`;
     }).join('');
@@ -231,7 +233,7 @@ async function openCompany(id) {
     const empty = (arr) => (arr.length ? '' : '<div class="empty">Sin registros</div>');
     d.innerHTML = `
         <div class="detail-head">
-            <div><h2>${esc(c.name)} <span class="tag ${c.type}">${c.type}</span></h2><span class="muted">Cargado por ${esc(c.owner || '—')}</span></div>
+            <div><h2>${esc(c.name)} <span class="tag ${c.type}">${c.type}</span></h2><span class="muted">Cargado por ${esc(who(c.owner) || '—')}</span></div>
             <div><button class="btn small" data-act="edit-company">Editar</button>
                 ${isAdmin() ? '<button class="btn small danger" data-act="del-company">Borrar</button>' : ''}
                 <button class="btn small" data-act="close">Cerrar</button></div>
@@ -244,7 +246,7 @@ async function openCompany(id) {
                 <div><button class="btn link" data-act="edit-contact" data-id="${k.id}">Editar</button><button class="btn link" data-act="del-contact" data-id="${k.id}">Borrar</button></div></div>`).join('')}${empty(c.contacts)}</div>
 
         <div class="sect"><h3>Negocios <button class="btn small" data-act="add-deal">+ Negocio</button></h3>
-            ${c.deals.map((k) => `<div class="item"><div><span class="t">${esc(k.title)}</span><small>${esc([k.service_type, k.amount != null ? money(k.amount) : '', 'Vendedor: ' + (k.seller || 'sin asignar')].filter(Boolean).join(' · '))}</small></div>
+            ${c.deals.map((k) => `<div class="item"><div><span class="t">${esc(k.title)}</span><small>${esc([k.service_type, k.amount != null ? money(k.amount) : '', 'Vendedor: ' + (who(k.seller) || 'sin asignar')].filter(Boolean).join(' · '))}</small></div>
                 <div><span class="tag ${k.stage}">${STAGES[k.stage]}</span><button class="btn link" data-act="edit-deal" data-id="${k.id}">Editar</button><button class="btn link" data-act="del-deal" data-id="${k.id}">Borrar</button></div></div>`).join('')}${empty(c.deals)}</div>
 
         <div class="sect"><h3>Servicios contratados <button class="btn small" data-act="add-service">+ Servicio</button></h3>
@@ -252,7 +254,7 @@ async function openCompany(id) {
                 <div><span class="tag ${k.status}">${k.status}</span><button class="btn link" data-act="edit-service" data-id="${k.id}">Editar</button><button class="btn link" data-act="del-service" data-id="${k.id}">Borrar</button></div></div>`).join('')}${empty(c.services)}</div>
 
         <div class="sect"><h3>Actividad <button class="btn small" data-act="add-activity">+ Actividad</button></h3>
-            ${c.activities.map((k) => `<div class="item ${k.done ? 'done' : ''}"><div><span class="t">${esc(k.title)}</span><small>${esc(k.type)}${k.due_date ? ' · vence ' + k.due_date : ''} · ${esc(k.created_by || '')} ${esc(String(k.created_at).slice(0, 10))}</small></div>
+            ${c.activities.map((k) => `<div class="item ${k.done ? 'done' : ''}"><div><span class="t">${esc(k.title)}</span><small>${esc(k.type)}${k.due_date ? ' · vence ' + k.due_date : ''} · ${esc(who(k.created_by))} ${esc(String(k.created_at).slice(0, 10))}</small></div>
                 <div>${['tarea', 'llamada', 'visita', 'mail'].includes(k.type) ? `<button class="btn link" data-act="toggle-activity" data-id="${k.id}" data-done="${k.done ? 0 : 1}">${k.done ? 'Reabrir' : 'Hecha'}</button>` : ''}<button class="btn link" data-act="del-activity" data-id="${k.id}">Borrar</button></div></div>`).join('')}${empty(c.activities)}</div>`;
 
     d.onclick = guard(async (e) => {
@@ -308,7 +310,7 @@ async function loadTasks() {
         return `<div class="item ${overdue ? 'overdue' : ''}"><div><span class="t">${esc(a.title)}</span>
             <small><a href="#" data-company="${a.company_id}" class="link">${esc(a.companyName)}</a> · ${esc(a.type)}${a.due_date ? ' · vence ' + esc(a.due_date) : ''}${overdue ? ' · VENCIDA' : ''}</small></div>
             <button class="btn small" data-done="${a.id}">Hecha</button></div>`;
-    }).join('') || '<div class="empty">No hay tareas pendientes 🎉</div>';
+    }).join('') || emptyState('Todo al día', 'No hay tareas pendientes. Las que cargues en la actividad de una empresa aparecen acá.');
 }
 $('#task-list').addEventListener('click', guard(async (e) => {
     const done = e.target.closest('[data-done]');
@@ -320,15 +322,16 @@ $('#task-list').addEventListener('click', guard(async (e) => {
 // ---------- usuarios ----------
 async function loadUsers() {
     const rows = await api('GET', '/api/users');
-    $('#user-table').innerHTML = `<thead><tr><th>Usuario</th><th>Rol</th><th>Alta</th><th></th></tr></thead><tbody>${rows.map((u) =>
-        `<tr><td>${esc(u.username)}</td><td>${esc(u.role)}</td><td>${esc(String(u.createdAt).slice(0, 10))}</td><td>${u.username === state.user ? '' : `<button class="btn small danger" data-del="${esc(u.username)}">Borrar</button>`}</td></tr>`).join('')}</tbody>`;
+    $('#user-table').innerHTML = `<thead><tr><th>Nombre</th><th>Usuario / DNI</th><th>Rol</th><th>Alta</th><th></th></tr></thead><tbody>${rows.map((u) =>
+        `<tr><td><b>${esc(u.name || '—')}</b></td><td class="muted">${esc(u.username)}</td><td><span class="tag role-${esc(u.role)}">${esc(ROLE_LABELS[u.role] || u.role)}</span></td><td>${esc(String(u.createdAt).slice(0, 10))}</td><td>${u.username === state.user ? '' : `<button class="btn small danger" data-del="${esc(u.username)}" data-name="${esc(u.name || u.username)}">Borrar</button>`}</td></tr>`).join('')}</tbody>`;
 }
 $('#user-table').addEventListener('click', guard(async (e) => {
     const b = e.target.closest('[data-del]');
-    if (b && await confirmBox(`¿Borrar el usuario ${b.dataset.del}?`)) { await api('DELETE', `/api/users/${encodeURIComponent(b.dataset.del)}`); refresh(); }
+    if (b && await confirmBox(`¿Borrar a ${b.dataset.name}? Si entra por RRHH, se vuelve a crear en su próximo ingreso.`)) { await api('DELETE', `/api/users/${encodeURIComponent(b.dataset.del)}`); refresh(); }
 }));
 $('#btn-new-user').onclick = guard(async () => {
     const v = await formBox('Nuevo usuario', [
+        { name: 'name', label: 'Nombre y apellido' },
         { name: 'username', label: 'Usuario', required: true },
         { name: 'role', label: 'Rol', type: 'select', options: [['vendedor', 'Vendedor'], ['soporte', 'Soporte'], ['admin', 'Admin']] },
         { name: 'password', label: 'Contraseña (mín. 8)', type: 'password', required: true, full: true }
@@ -410,10 +413,10 @@ function goalsCard(g) {
         const pct = row.target ? Math.round((row.achieved / row.target) * 100) : null;
         const fill = row.target ? Math.min(100, (row.achieved / row.target) * 100) : 0;
         const deals = `${row.deals} negocio${row.deals === 1 ? '' : 's'}`;
-        return `<div class="goal"><div class="goal-head"><span>${esc(row.owner)}</span><span class="val">${pct == null ? 'Sin meta' : pct + '%'}</span></div>`
-            + (row.target ? `<div class="track" role="progressbar" aria-label="Avance de ${esc(row.owner)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.min(pct, 100)}"><div class="fill" style="width:${fill}%"></div></div>` : '')
+        return `<div class="goal"><div class="goal-head"><span>${esc(who(row.owner))}</span><span class="val">${pct == null ? 'Sin meta' : pct + '%'}</span></div>`
+            + (row.target ? `<div class="track" role="progressbar" aria-label="Avance de ${esc(who(row.owner))}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.min(pct, 100)}"><div class="fill" style="width:${fill}%"></div></div>` : '')
             + `<small>${money(row.achieved)}${row.target ? ' de ' + money(row.target) : ' ganados'} · ${deals}</small></div>`;
-    }).join('') + tableView(['Responsable', 'Ganado', 'Meta', 'Avance'], g.rows.map((x) => [x.owner, money(x.achieved), x.target ? money(x.target) : '—', x.target ? Math.round((x.achieved / x.target) * 100) + '%' : '—']))
+    }).join('') + tableView(['Responsable', 'Ganado', 'Meta', 'Avance'], g.rows.map((x) => [who(x.owner), money(x.achieved), x.target ? money(x.target) : '—', x.target ? Math.round((x.achieved / x.target) * 100) + '%' : '—']))
         : `<div class="empty">Nadie tiene meta cargada todavía${admin ? '. Usá "Editar metas".' : '.'}</div>`;
     return `<div class="chart-card"><div class="card-head"><div><h3>Metas de ${esc(monthLabel(g.month, true))}</h3><div class="sub">Monto ganado en el mes contra la meta de cada vendedor</div></div>`
         + `${admin ? '<button class="btn small" data-act="edit-goals">Editar metas</button>' : ''}</div>${body}</div>`;
@@ -478,7 +481,7 @@ async function loadDashboard() {
 
     cards.push(card('Por responsable', `Empresas cargadas por cada usuario; negocios según el vendedor asignado (${per})`,
         r.owners.length ? `<div class="table-wrap"><table><thead><tr><th>Responsable</th><th>Empresas</th><th>Negocios abiertos</th><th>Monto abierto</th><th>Ganados</th></tr></thead><tbody>${
-            r.owners.map((o) => `<tr><td>${esc(o.owner)}</td><td>${o.companies}</td><td>${o.openDeals}</td><td>${money(o.openAmount)}</td><td>${o.won}</td></tr>`).join('')}</tbody></table></div>` : noData, true));
+            r.owners.map((o) => `<tr><td>${esc(who(o.owner))}</td><td>${o.companies}</td><td>${o.openDeals}</td><td>${money(o.openAmount)}</td><td>${o.won}</td></tr>`).join('')}</tbody></table></div>` : noData, true));
 
     $('#dash-grid').innerHTML = cards.join('');
 }
@@ -516,6 +519,6 @@ dashGrid.addEventListener('focusout', hideTip);
 (async () => {
     try {
         const s = await api('GET', '/api/session');
-        s.user ? enterApp(s.user, s.role) : showLogin();
+        s.user ? enterApp(s.user, s.role, s.name) : showLogin();
     } catch { showLogin(); }
 })();
