@@ -1,0 +1,5 @@
+{
+  "rewrites": [
+    { "source": "/api/:path*", "destination": "https://CAMBIAR-POR-DOMINIO-DEL-BACK/api/:path*" }
+  ]
+}
