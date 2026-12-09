@@ -307,9 +307,13 @@ dialog form { display: grid; gap: 14px; }
 
 /* ---------- reportes ---------- */
 /* grilla de 12: cada tarjeta declara cuánto ocupa (span-4/6/8/12), filas parejas y aire entre ellas */
-.dash-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 20px; align-items: start; }
+/* las tarjetas de una misma fila se estiran a la misma altura y su contenido llena el alto: sin huecos abajo */
+.dash-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 20px; align-items: stretch; }
 .span-4 { grid-column: span 4; } .span-6 { grid-column: span 6; } .span-8 { grid-column: span 8; } .span-12 { grid-column: span 12; }
-.chart-card { min-width: 0; padding: 22px 24px 24px; background: var(--surface); border: 1px solid var(--line-soft); border-radius: var(--r-lg); }
+.chart-card { display: flex; flex-direction: column; min-width: 0; padding: 22px 24px 24px; background: var(--surface); border: 1px solid var(--line-soft); border-radius: var(--r-lg); }
+.chart-card > svg { margin-top: auto; } /* gráficos de la misma fila apoyados en la misma línea de base */
+.chart-card > .hbars, .chart-card > .goals { flex: 1; align-content: space-between; }
+.chart-card > .empty { flex: 1; display: grid; place-items: center; }
 .card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 20px; }
 .chart-card h3 { font-size: 16px; font-weight: 700; }
 .chart-card .sub { margin: 2px 0 0; color: var(--muted); font-size: 13px; }

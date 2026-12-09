@@ -431,7 +431,7 @@ const rowsAttr = (title, rows) => `data-title="${esc(title)}" data-rows="${esc(J
 function columnChart(data, series, { withYear, summary }) {
     // en el teléfono, lienzo más angosto: el texto del SVG escala con él y si no queda ilegible
     const narrow = matchMedia('(max-width: 860px)').matches;
-    const W = narrow ? 360 : 640, H = 240, L = 30, R = 6, T = 18, B = 26;
+    const W = narrow ? 360 : 540, H = 240, L = 30, R = 6, T = 18, B = 26;
     const pw = W - L - R, ph = H - T - B, n = data.length;
     const { top, ticks } = niceScale(Math.max(1, ...data.flatMap((d) => series.map((s) => d[s.key]))));
     const y = (v) => T + ph - (v / top) * ph;
@@ -521,19 +521,20 @@ async function loadDashboard() {
     const fTotal = r.funnel.reduce((a, f) => a + f.n, 0);
     const legend = `<div class="legend"><span><i style="background:${SERIES.b}"></i>Ganados</span><span><i style="background:${SERIES.c}"></i>Perdidos</span></div>`;
 
+    // dos columnas parejas y cada fila junta gráficos del mismo tipo: por mes | por mes, barras | barras, metas | origen
     $('#dash-grid').innerHTML = [
         card('Ganados vs perdidos', `Negocios por mes de cierre, ${per}`,
             wlTotal ? columnChart(wl, [{ key: 'ganados', label: 'Ganados', color: SERIES.b }, { key: 'perdidos', label: 'Perdidos', color: SERIES.c }],
-                { withYear: true, summary: `${k.won} ganados y ${k.lost} perdidos en los ${per}` }) : noData, 8, wlTotal ? legend : ''),
-        goalsCard(r.goals, 4),
+                { withYear: true, summary: `${k.won} ganados y ${k.lost} perdidos en los ${per}` }) : noData, 6, wlTotal ? legend : ''),
+        card('Altas de empresas', `Prospectos y clientes cargados, ${per}`,
+            altasTotal ? columnChart(wl, [{ key: 'altas', label: 'Altas', color: SERIES.a }], { withYear: true, summary: `${altasTotal} empresas cargadas en los ${per}` }) : noData, 6),
         card('Embudo de ventas', 'Negocios abiertos hoy, por etapa',
             fTotal ? hbarChart(r.funnel.map((f) => ({ label: `${LABELS[f.stage]} (${f.n})`, value: f.n, text: money(f.amount), tip: [{ label: 'Negocios', value: num(f.n) }, { label: 'Monto', value: money(f.amount) }] }))) : noData),
         card('Abono por servicio', 'Servicios activos, de mayor a menor',
             r.services.length ? hbarChart(r.services.map((s) => ({ label: s.type, value: s.fee, text: money(s.fee), tip: [{ label: 'Abono mensual', value: money(s.fee) }, { label: 'Servicios activos', value: num(s.n) }] }))) : noData),
-        card('Altas de empresas', `Prospectos y clientes cargados, ${per}`,
-            altasTotal ? columnChart(wl, [{ key: 'altas', label: 'Altas', color: SERIES.a }], { withYear: true, summary: `${altasTotal} empresas cargadas en los ${per}` }) : noData, 8),
-        card('Origen de las altas', per,
-            r.sources.length ? hbarChart(r.sources.map((s) => ({ label: s.source, value: s.n, text: num(s.n), tip: [{ label: 'Empresas', value: num(s.n) }] }))) : noData, 4),
+        goalsCard(r.goals, 6),
+        card('Origen de las altas', `Empresas cargadas por canal, ${per}`,
+            r.sources.length ? hbarChart(r.sources.map((s) => ({ label: s.source, value: s.n, text: num(s.n), tip: [{ label: 'Empresas', value: num(s.n) }] }))) : noData, 6),
         card('Por vendedor', `Empresas cargadas y negocios asignados, ${per}`,
             r.owners.length ? `<div class="table-scroll"><table class="clean"><thead><tr><th>Vendedor</th><th class="num">Empresas</th><th class="num">Negocios abiertos</th><th class="num">Monto abierto</th><th class="num">Ganados</th></tr></thead><tbody>${
                 r.owners.map((o) => `<tr><td><span class="person"><span class="avatar xs" aria-hidden="true">${esc(initials(who(o.owner)))}</span>${esc(who(o.owner))}</span></td><td class="num">${o.companies}</td><td class="num">${o.openDeals}</td><td class="num">${money(o.openAmount)}</td><td class="num">${o.won}</td></tr>`).join('')}</tbody></table></div>` : noData, 12)
