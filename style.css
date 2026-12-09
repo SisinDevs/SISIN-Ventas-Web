@@ -95,7 +95,7 @@ label { display: grid; gap: 6px; font-size: 13px; font-weight: 500; color: var(-
     box-shadow: var(--shadow-lg), 0 0 80px rgba(35, 62, 114, .25);
     animation: rise .45s var(--ease) both;
 }
-.login-shield { width: 72px; height: auto; justify-self: center; filter: drop-shadow(0 6px 18px rgba(243, 208, 66, .25)); }
+.login-shield { width: 88px; height: auto; justify-self: center; border-radius: 22px; box-shadow: 0 8px 24px rgba(0, 0, 0, .35), 0 0 0 1px rgba(243, 208, 66, .25); }
 .login-title { text-align: center; font-size: 28px; font-weight: 800; }
 .login-title::before { content: "S.I.S.IN"; display: block; font-size: 12px; font-weight: 700; letter-spacing: .32em; color: var(--accent); margin-bottom: 2px; }
 .login-sub { text-align: center; margin: -8px 0 4px; font-size: 14px; }
@@ -110,7 +110,7 @@ label { display: grid; gap: 6px; font-size: 13px; font-weight: 500; color: var(-
     border-right: 1px solid var(--line-soft);
 }
 .brand { display: flex; align-items: center; gap: 12px; padding: 4px 8px 16px; margin-bottom: 6px; border-bottom: 1px solid var(--line-soft); }
-.brand-logo { width: 36px; height: auto; flex-shrink: 0; }
+.brand-logo { width: 38px; height: auto; flex-shrink: 0; border-radius: 10px; }
 .brand-name { display: block; font-size: 14px; font-weight: 800; letter-spacing: .2em; line-height: 1.2; }
 .brand-sub { display: block; font-size: 12px; color: var(--muted); }
 
@@ -503,7 +503,7 @@ label.check input { width: 18px; height: 18px; min-height: 0; accent-color: var(
         border-right: none; border-bottom: 1px solid var(--line-soft);
     }
     .brand { border: none; padding: 0; margin: 0; }
-    .brand-logo { width: 30px; }
+    .brand-logo { width: 32px; border-radius: 8px; }
     #nav {
         position: fixed; inset: auto 0 0 0; z-index: 30; display: flex; gap: 0; overflow-x: auto; scrollbar-width: none;
         padding: 4px 4px max(4px, env(safe-area-inset-bottom));
