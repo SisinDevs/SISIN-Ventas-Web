@@ -575,6 +575,8 @@ const ESTADOS = { BORRADOR: 'Borrador', ENVIADA: 'Enviada', ACEPTADA: 'Aceptada'
 const MODALIDADES = [['24H', '24 hs'], ['12H_DIURNO', '12 hs diurno'], ['12H_NOCTURNO', '12 hs nocturno']];
 const COMBOS = MODALIDADES.flatMap(([m]) => [false, true].map((analitica) => ({ modalidad: m, analitica })));
 const ACLARACION = 'El costo cotizado corresponde únicamente a materiales e instalación; no incluye el valor de las cámaras.';
+const PENCIL = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>';
+const SAVE = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2z"/><path d="M8 3v5h7V3M8 21v-7h8v7"/></svg>';
 const quoteNo = (n) => String(n).padStart(4, '0');
 const isoDay = (d) => String(d || '').slice(0, 10);
 // las propias de Ventas tienen id numérico; las que vienen de RRHH, el id de allá
@@ -595,21 +597,39 @@ function renderQuotes() {
     const rows = state.quotes
         .filter((c) => (!q || `${c.clienteNombre} ${c.nombreOpcion || ''} ${c.numero}`.toLowerCase().includes(q)) && (!est || estadoVisible(c) === est))
         .sort((a, b) => { const ga = a.grupoId || a.id, gb = b.grupoId || b.id; return ga === gb ? a.numero - b.numero : lastOfGroup.get(gb) - lastOfGroup.get(ga); });
-    $('#quote-list').innerHTML = rows.length ? `<div class="qlist">${rows.map((c, i) => {
+    $('#quote-list').innerHTML = rows.length ? `<div class="table-scroll"><table class="ltable"><thead><tr>
+        <th>N°</th><th>Cliente / opción</th><th>Emisión</th><th class="num">Inicial</th><th class="num">Mensual</th><th>Estado</th><th>Acciones</th>
+    </tr></thead><tbody>${rows.map((c, i) => {
         const calc = calcular(c), vis = estadoVisible(c);
         const sub = !!c.grupoId && rows[i - 1]?.grupoId === c.grupoId;
-        return `<button class="qrow ${sub ? 'sub' : ''}" data-open="${esc(c.id)}">
-            <span class="qnum">${quoteLabel(c.id, c.numero)}</span>
-            <span class="qmain"><b>${esc(sub ? c.nombreOpcion || 'Otra opción' : c.clienteNombre)}</b><small>${esc([sub ? '' : c.nombreOpcion, shortDate(isoDay(c.emision))].filter(Boolean).join(' · '))}</small></span>
-            <span class="qamt"><b>${usd(calc.inicial.venta)}</b><small>${calc.mensual.venta ? usd(calc.mensual.venta) + ' por mes' : 'sin abono'}</small></span>
-            <span class="tag est-${vis.toLowerCase()}">${ESTADOS[vis]}</span>
-        </button>`;
-    }).join('')}</div>` : emptyState(state.quotes.length ? 'Sin resultados' : 'Todavía no hay cotizaciones', state.quotes.length ? 'Probá con otro nombre o estado.' : 'Creá la primera con "+ Cotización" o desde un negocio del pipeline.');
+        return `<tr class="click" data-open="${esc(c.id)}">
+            <td class="mono">${quoteLabel(c.id, c.numero)}</td>
+            <td><b class="${sub ? 'opt' : ''}">${esc(sub ? c.nombreOpcion || 'Otra opción' : c.clienteNombre)}</b>${!sub && c.nombreOpcion ? `<small>${esc(c.nombreOpcion)}</small>` : ''}</td>
+            <td>${shortDate(isoDay(c.emision))}</td>
+            <td class="num">${calc.inicial.venta ? usd(calc.inicial.venta) : '—'}</td>
+            <td class="num">${calc.mensual.venta ? usd(calc.mensual.venta) : '—'}</td>
+            <td><select class="est-sel tag est-${vis.toLowerCase()}" data-estado="${esc(c.id)}" aria-label="Estado de ${quoteLabel(c.id, c.numero)}">
+                ${vis === 'VENCIDA' ? `<option value="${esc(c.estado)}" selected disabled>Vencida</option>` : ''}
+                ${['BORRADOR', 'ENVIADA', 'ACEPTADA', 'RECHAZADA'].map((s) => `<option value="${s}" ${vis !== 'VENCIDA' && c.estado === s ? 'selected' : ''}>${ESTADOS[s]}</option>`).join('')}
+            </select></td>
+            <td><button type="button" class="icon-btn act" data-open="${esc(c.id)}" aria-label="Editar cotización ${quoteLabel(c.id, c.numero)}">${PENCIL}</button></td>
+        </tr>`;
+    }).join('')}</tbody></table></div>` : emptyState(state.quotes.length ? 'Sin resultados' : 'Todavía no hay cotizaciones', state.quotes.length ? 'Probá con otro nombre o estado.' : 'Creá la primera con "+ Nueva cotización" o desde un negocio del pipeline.');
 }
 let quoteTimer;
 $('#quote-search').addEventListener('input', () => { clearTimeout(quoteTimer); quoteTimer = setTimeout(renderQuotes, 150); });
 $('#quote-state').addEventListener('change', renderQuotes);
-$('#quote-list').addEventListener('click', (e) => { const r = e.target.closest('[data-open]'); if (r) guard(openQuote)(r.dataset.open); });
+$('#quote-list').addEventListener('click', (e) => { if (e.target.closest('select')) return; const r = e.target.closest('[data-open]'); if (r) guard(openQuote)(r.dataset.open); });
+// estado desde la fila, como en RRHH: se guarda al elegirlo
+$('#quote-list').addEventListener('change', (e) => {
+    const s = e.target.closest('[data-estado]');
+    if (!s) return;
+    const c = state.quotes.find((q) => String(q.id) === s.dataset.estado);
+    guard(async () => {
+        try { await api('PATCH', `/api/cotizador/cotizaciones/${encodeURIComponent(c.id)}/estado`, { estado: s.value }); c.estado = s.value; }
+        finally { renderQuotes(); } // si falla, vuelve a mostrar el estado de antes
+    })();
+});
 $('#btn-new-quote').onclick = guard(() => openQuote(null));
 
 // ---- pestañas: cotizaciones / catálogo / tarifas ----
@@ -641,14 +661,20 @@ function renderProducts() {
     const q = $('#product-search').value.trim().toLowerCase(), tipo = $('#product-type').value;
     const rows = state.products.filter((p) => (!tipo || p.tipo === tipo) && p.nombre.toLowerCase().includes(q));
     const admin = isAdmin();
-    $('#product-list').innerHTML = rows.length ? `<div class="qlist">${rows.map((p) => {
+    $('#product-list').innerHTML = rows.length ? `<div class="table-scroll"><table class="ltable"><thead><tr>
+        <th>Producto</th><th>Tipo</th><th class="num">Precio lista</th><th class="num">Margen</th><th class="num">Venta</th><th>Precio actualizado</th>${admin ? '<th>Acciones</th>' : ''}
+    </tr></thead><tbody>${rows.map((p) => {
         const dias = daysAgo(p.precioActualizadoAt);
-        return `<${admin ? 'button' : 'div'} class="qrow prow ${p.activo ? '' : 'off'}" ${admin ? `data-product="${esc(p.id)}"` : ''}>
-            <span class="qmain"><b>${esc(p.nombre)}</b><small>${esc([p.tipo === 'INICIAL' ? 'Inicial' : 'Mensual', p.unidad && `por ${p.unidad}`, p.esCamara && 'cámara', !p.activo && 'inactivo'].filter(Boolean).join(' · '))}</small></span>
-            <span class="qamt"><b>${usd(precioVenta(Number(p.precioLista), Number(p.margen)))}</b><small>lista ${usd(Number(p.precioLista))} + ${Number(p.margen)}%</small></span>
-            <span class="pdate ${dias > 60 ? 'old' : ''}" title="Último cambio de precio">${dias ? `hace ${dias} d` : 'hoy'}</span>
-        </${admin ? 'button' : 'div'}>`;
-    }).join('')}</div>` : emptyState(state.products.length ? 'Sin resultados' : 'El catálogo está vacío', state.products.length ? 'Probá con otro nombre.' : admin ? 'Agregá productos con "+ Producto"' + (state.cotizador ? ' o traelos de RRHH.' : '.') : 'Pedile a un administrador que cargue los productos.');
+        return `<tr class="${admin ? 'click' : ''} ${p.activo ? '' : 'off'}" ${admin ? `data-product="${esc(p.id)}"` : ''}>
+            <td><b>${esc(p.nombre)}</b><small>${esc([p.unidad && `por ${p.unidad}`, p.esCamara && 'cámara', !p.activo && 'inactivo'].filter(Boolean).join(' · '))}</small></td>
+            <td>${p.tipo === 'INICIAL' ? 'Inicial' : 'Mensual'}</td>
+            <td class="num">${usd(Number(p.precioLista))}</td>
+            <td class="num">${Number(p.margen)}%</td>
+            <td class="num"><b>${usd(precioVenta(Number(p.precioLista), Number(p.margen)))}</b></td>
+            <td><span class="pdate ${dias > 60 ? 'old' : ''}">${dias ? `hace ${dias} días` : 'hoy'}</span></td>
+            ${admin ? `<td><button type="button" class="icon-btn act" data-product="${esc(p.id)}" aria-label="Editar ${esc(p.nombre)}">${PENCIL}</button></td>` : ''}
+        </tr>`;
+    }).join('')}</tbody></table></div>` : emptyState(state.products.length ? 'Sin resultados' : 'El catálogo está vacío', state.products.length ? 'Probá con otro nombre.' : admin ? 'Agregá productos con "+ Nuevo producto"' + (state.cotizador ? ' o traelos de RRHH.' : '.') : 'Pedile a un administrador que cargue los productos.');
 }
 $('#product-search').addEventListener('input', () => renderProducts());
 $('#product-type').addEventListener('change', () => renderProducts());
@@ -681,20 +707,45 @@ $('#btn-import-rrhh').onclick = guard(async () => {
 function renderRates(tarifas) {
     const precio = (m, a) => Number(tarifas.find((t) => t.modalidad === m && t.analitica === a)?.precio ?? 0);
     const ro = isAdmin() ? '' : 'readonly';
-    const cell = (m, a, label) => `<label><span>${label}</span><input type="number" inputmode="decimal" min="0" step="0.01" data-rate="${m}|${a}" value="${precio(m, a)}" ${ro}></label>`;
-    $('#panel-rates').innerHTML = `<form class="rates" id="rates-form">
-        <p class="muted">Precio de venta mensual por cámara, en USD. Se cargan solos al elegir la modalidad en una cotización, y ahí se pueden cambiar.</p>
-        ${MODALIDADES.map(([m, l]) => `<fieldset><legend>${l}</legend>${cell(m, false, 'Sin analítica')}${cell(m, true, 'Con analítica')}</fieldset>`).join('')}
-        <fieldset><legend>Alarma 24 hs</legend>${cell('ALARMA', false, 'Por panel')}</fieldset>
-        ${ro ? '' : '<div class="row-end"><button class="btn primary">Guardar tarifas</button></div>'}
-    </form>`;
-    $('#rates-form').onsubmit = guard(async (e) => {
-        e.preventDefault();
-        const list = $$('[data-rate]').map((i) => { const [modalidad, a] = i.dataset.rate.split('|'); return { modalidad, analitica: a === 'true', precio: Number(i.value) }; });
-        renderRates(await api('PUT', '/api/cotizador/tarifas', { tarifas: list }));
-        toast('Tarifas guardadas');
-    });
+    // al modificar un valor aparece a su derecha el ícono para guardar ESE valor (Enter también); el lugar queda reservado para que la fila no se mueva
+    const cell = (m, a, label) => `<span class="rate-cell"><input type="number" inputmode="decimal" min="0" step="0.01" data-rate="${m}|${a}" value="${precio(m, a)}" aria-label="${label}" ${ro}>${ro ? '' : `<button type="button" class="icon-btn act" data-save-rate="${m}|${a}" aria-label="Guardar ${label}" hidden>${SAVE}</button>`}</span>`;
+    $('#panel-rates').innerHTML = `<div class="rates">
+        <section class="lcard">
+            <h3>Monitoreo de cámaras</h3>
+            <p class="lcard-hint">Precio de venta mensual por cámara, en USD.${ro ? '' : ' Al modificar un valor aparece el ícono para guardarlo.'} Se cargan solos al elegir la modalidad en una cotización, y ahí se pueden cambiar.</p>
+            <div class="table-scroll"><table class="ltable"><thead><tr><th>Modalidad</th><th>Sin analítica</th><th>Con analítica</th></tr></thead><tbody>
+                ${MODALIDADES.map(([m, l]) => `<tr><td><b>${l}</b></td><td>${cell(m, false, `${l} sin analítica`)}</td><td>${cell(m, true, `${l} con analítica`)}</td></tr>`).join('')}
+            </tbody></table></div>
+        </section>
+        <section class="lcard">
+            <h3>Monitoreo de alarma 24 hs</h3>
+            <p class="lcard-hint">Precio de venta mensual por panel/abonado, en USD.</p>
+            <label class="rate-one">Precio por panel (USD)${cell('ALARMA', false, 'Precio por panel de alarma')}</label>
+        </section>
+    </div>`;
 }
+const rateValid = (i) => i.value.trim() !== '' && Number(i.value) >= 0 && Number(i.value) <= 1e9;
+const saveRate = guard(async (i) => {
+    const b = i.nextElementSibling;
+    if (!b || b.hidden || b.disabled || !rateValid(i)) return;
+    const [modalidad, a] = i.dataset.rate.split('|');
+    b.disabled = true;
+    try {
+        // solo esta tarifa: las otras que estén a medio editar no se tocan
+        await api('PUT', '/api/cotizador/tarifas', { tarifas: [{ modalidad, analitica: a === 'true', precio: Number(i.value) }] });
+        i.defaultValue = i.value; b.hidden = true;
+        toast('Tarifa guardada');
+    } finally { b.disabled = false; }
+});
+$('#panel-rates').addEventListener('input', (e) => {
+    const i = e.target.closest('[data-rate]'), b = i?.nextElementSibling;
+    if (!b) return;
+    b.hidden = i.value === i.defaultValue;
+    i.classList.toggle('invalid', !rateValid(i));
+    b.disabled = !rateValid(i);
+});
+$('#panel-rates').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('[data-rate]')) saveRate(e.target); });
+$('#panel-rates').addEventListener('click', (e) => { const b = e.target.closest('[data-save-rate]'); if (b) saveRate(b.previousElementSibling); });
 
 // ---- editor ----
 const blankQuote = () => ({

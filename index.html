@@ -85,38 +85,46 @@
                 <h2>Cotizador</h2>
                 <div class="head-actions" id="quote-actions">
                     <button class="btn" id="btn-import-rrhh" hidden>Traer de RRHH</button>
-                    <button class="btn primary" id="btn-new-quote">+ Cotización</button>
-                    <button class="btn primary" id="btn-new-product" hidden>+ Producto</button>
                 </div>
             </header>
-            <div class="tabs" role="tablist" aria-label="Secciones del cotizador">
+            <!-- mismo esqueleto que el Cotizador de RRHH: pestañas pastilla y cada pestaña en una tarjeta con su tabla -->
+            <div class="tabs pills" role="tablist" aria-label="Secciones del cotizador">
                 <button role="tab" id="tab-quotes" aria-selected="true" aria-controls="panel-quotes" data-tab="quotes">Cotizaciones</button>
                 <button role="tab" id="tab-catalog" aria-selected="false" aria-controls="panel-catalog" data-tab="catalog" tabindex="-1">Catálogo</button>
                 <button role="tab" id="tab-rates" aria-selected="false" aria-controls="panel-rates" data-tab="rates" tabindex="-1">Tarifas de monitoreo</button>
             </div>
-            <div id="panel-quotes" role="tabpanel" aria-labelledby="tab-quotes">
-                <div class="filters">
-                    <input id="quote-search" type="search" placeholder="Buscar por cliente, opción o número…" aria-label="Buscar cotizaciones">
-                    <select id="quote-state" aria-label="Filtrar por estado">
-                        <option value="">Todos los estados</option>
-                        <option value="BORRADOR">Borrador</option>
-                        <option value="ENVIADA">Enviada</option>
-                        <option value="ACEPTADA">Aceptada</option>
-                        <option value="RECHAZADA">Rechazada</option>
-                        <option value="VENCIDA">Vencida</option>
-                    </select>
+            <div id="panel-quotes" class="lcard" role="tabpanel" aria-labelledby="tab-quotes">
+                <div class="lcard-head">
+                    <h3>Cotizaciones</h3>
+                    <div class="filters">
+                        <select id="quote-state" aria-label="Filtrar por estado">
+                            <option value="">Todos los estados</option>
+                            <option value="BORRADOR">Borrador</option>
+                            <option value="ENVIADA">Enviada</option>
+                            <option value="ACEPTADA">Aceptada</option>
+                            <option value="RECHAZADA">Rechazada</option>
+                            <option value="VENCIDA">Vencida</option>
+                        </select>
+                        <button class="btn primary" id="btn-new-quote">+ Nueva cotización</button>
+                        <input id="quote-search" type="search" placeholder="Buscar cliente, opción o número" aria-label="Buscar cotizaciones">
+                    </div>
                 </div>
                 <div id="quote-list"></div>
             </div>
-            <div id="panel-catalog" role="tabpanel" aria-labelledby="tab-catalog" hidden>
-                <div class="filters">
-                    <input id="product-search" type="search" placeholder="Buscar producto…" aria-label="Buscar producto">
-                    <select id="product-type" aria-label="Filtrar por tipo">
-                        <option value="">Todos</option>
-                        <option value="INICIAL">Inicial</option>
-                        <option value="MENSUAL">Mensual</option>
-                    </select>
+            <div id="panel-catalog" class="lcard" role="tabpanel" aria-labelledby="tab-catalog" hidden>
+                <div class="lcard-head">
+                    <h3>Catálogo de productos</h3>
+                    <div class="filters">
+                        <select id="product-type" aria-label="Filtrar por tipo">
+                            <option value="">Todos los tipos</option>
+                            <option value="INICIAL">Inicial</option>
+                            <option value="MENSUAL">Mensual</option>
+                        </select>
+                        <button class="btn primary" id="btn-new-product" hidden>+ Nuevo producto</button>
+                        <input id="product-search" type="search" placeholder="Buscar producto" aria-label="Buscar producto">
+                    </div>
                 </div>
+                <p class="lcard-hint">Productos que se cotizan seguido (NVR, cámaras, cable, mano de obra...). El precio de lista y el margen se copian a cada cotización.</p>
                 <div id="product-list"></div>
             </div>
             <div id="panel-rates" role="tabpanel" aria-labelledby="tab-rates" hidden></div>
