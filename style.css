@@ -377,6 +377,22 @@ table.clean .num { text-align: right; }
 .tag.est-rechazada { background: var(--bad-bg); color: #fca5a5; }
 .tag.est-vencida { background: var(--warn-bg); color: #fbbf24; }
 
+.head-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.tabs { display: flex; gap: 4px; margin-bottom: 16px; border-bottom: 1px solid var(--line-soft); overflow-x: auto; scrollbar-width: none; }
+.tabs [role=tab] { padding: 10px 14px; min-height: 44px; background: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; color: var(--muted); font: inherit; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.tabs [role=tab][aria-selected=true] { color: var(--text); border-bottom-color: var(--accent); }
+.qrow.prow { grid-template-columns: minmax(0, 1fr) auto 72px; }
+div.qrow.prow { cursor: default; }
+.qrow.off { opacity: .55; }
+.pdate { justify-self: end; color: var(--muted); font-size: 12px; white-space: nowrap; }
+.pdate.old { color: #fbbf24; font-weight: 600; }
+label.check { display: flex; align-items: center; gap: 10px; color: var(--text); }
+label.check input { width: 20px; height: 20px; order: -1; }
+.rates { display: grid; gap: 14px; max-width: 640px; }
+.rates fieldset { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 14px 16px 16px; border: 1px solid var(--line-soft); border-radius: var(--r); background: var(--surface); }
+.rates legend { padding: 0 6px; font-weight: 700; color: var(--text); }
+.rates p { margin: 0; }
+
 /* ---------- cotizador: editor ---------- */
 dialog.xwide { width: min(1240px, 96vw); height: 92dvh; padding: 0; overflow: hidden; }
 .qe { display: grid; grid-template-rows: auto 1fr auto; height: 100%; }
@@ -535,6 +551,8 @@ label.check input { width: 18px; height: 18px; min-height: 0; accent-color: var(
 
     .qrow { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "main tag" "amt num"; gap: 6px 12px; padding: 14px; }
     .qrow.sub { margin-left: 16px; width: calc(100% - 16px); }
+    .qrow.prow { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "main amt" "main date"; }
+    .prow .pdate { grid-area: date; } .prow .qamt { text-align: right; }
     .qmain { grid-area: main; } .qrow .tag { grid-area: tag; } .qamt { grid-area: amt; text-align: left; } .qnum { grid-area: num; align-self: end; text-align: right; }
 
     /* diálogos como hoja a pantalla completa */
