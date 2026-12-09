@@ -143,8 +143,7 @@ function dealCard(d, quote) {
     const seller = who(d.seller);
     const late = d.expected_close && d.expected_close < today() && !['ganado', 'perdido'].includes(d.stage);
     const moves = Object.entries(STAGES).filter(([k]) => k !== d.stage).map(([k, l]) => `<option value="${k}">${l}</option>`).join('');
-    const quoteBtn = !state.cotizador ? ''
-        : quote ? `<button class="chip-btn" data-quote="${esc(quote.id)}" title="Abrir cotización">Cot. ${String(quote.numero).padStart(4, '0')}</button>`
+    const quoteBtn = quote ? `<button class="chip-btn" data-quote="${esc(quote.id)}" title="Abrir cotización">${isRrhhQuote(quote.id) ? 'RRHH' : 'Cot.'} ${quoteNo(quote.numero)}</button>`
             : ['ganado', 'perdido'].includes(d.stage) ? '' : `<button class="chip-btn ghost" data-quote-deal="${d.id}">+ Cotizar</button>`;
     return `<article class="deal" draggable="true" data-id="${d.id}">
         <div class="deal-top">
@@ -165,7 +164,7 @@ function dealCard(d, quote) {
 
 async function loadPipeline() {
     const [s, allDeals, sellers, quotes] = await Promise.all([api('GET', '/api/summary'), api('GET', '/api/deals'), loadNames(),
-        state.cotizador ? api('GET', '/api/cotizador/cotizaciones').catch(() => []) : []]);
+        api('GET', '/api/cotizador/cotizaciones').catch(() => [])]);
     const quoteById = new Map(quotes.map((q) => [q.id, q]));
     const filter = $('#deal-seller-filter');
     const wanted = filter.value;
@@ -576,14 +575,11 @@ const COMBOS = MODALIDADES.flatMap(([m]) => [false, true].map((analitica) => ({ 
 const ACLARACION = 'El costo cotizado corresponde únicamente a materiales e instalación; no incluye el valor de las cámaras.';
 const quoteNo = (n) => String(n).padStart(4, '0');
 const isoDay = (d) => String(d || '').slice(0, 10);
+// las propias de Ventas tienen id numérico; las que vienen de RRHH, el id de allá
+const isRrhhQuote = (id) => !/^\d+$/.test(String(id));
+const quoteLabel = (id, numero) => `${isRrhhQuote(id) ? 'RRHH ' : ''}N° ${quoteNo(numero)}`;
 
 async function loadQuotes() {
-    const box = $('#quote-list');
-    $('#btn-new-quote').hidden = !state.cotizador;
-    if (!state.cotizador) {
-        box.innerHTML = emptyState('Cotizador sin conectar', 'Usa tu cuenta de RRHH. Salí y volvé a entrar con tu DNI; si sigue sin aparecer, pedí la sección Cotizador en RRHH.');
-        return;
-    }
     state.quotes = await api('GET', '/api/cotizador/cotizaciones');
     renderQuotes();
 }
@@ -600,7 +596,7 @@ function renderQuotes() {
         const calc = calcular(c), vis = estadoVisible(c);
         const sub = !!c.grupoId && rows[i - 1]?.grupoId === c.grupoId;
         return `<button class="qrow ${sub ? 'sub' : ''}" data-open="${esc(c.id)}">
-            <span class="qnum">N° ${quoteNo(c.numero)}</span>
+            <span class="qnum">${quoteLabel(c.id, c.numero)}</span>
             <span class="qmain"><b>${esc(sub ? c.nombreOpcion || 'Otra opción' : c.clienteNombre)}</b><small>${esc([sub ? '' : c.nombreOpcion, shortDate(isoDay(c.emision))].filter(Boolean).join(' · '))}</small></span>
             <span class="qamt"><b>${usd(calc.inicial.venta)}</b><small>${calc.mensual.venta ? usd(calc.mensual.venta) + ' por mes' : 'sin abono'}</small></span>
             <span class="tag est-${vis.toLowerCase()}">${ESTADOS[vis]}</span>
@@ -672,9 +668,9 @@ async function openQuote(id, preset = {}, dealId = null) {
     const itemsSection = (tipo, title) => `<section class="qe-sec">
         <header><h3>${title}</h3><span class="qe-total" data-out="tot-${tipo}"></span></header>
         <div id="qe-items-${tipo}">${itemRows(tipo)}</div>
-        <div class="qe-add">
+        <div class="qe-add">${productos.some((p) => p.activo && p.tipo === tipo) ? `
             <input list="dl-prod-${tipo}" data-pick="${tipo}" placeholder="Agregar del catálogo…" aria-label="Agregar producto del catálogo">
-            <datalist id="dl-prod-${tipo}">${productos.filter((p) => p.activo && p.tipo === tipo).map((p) => `<option value="${esc(p.nombre)}">${usd(Number(p.precioLista))}</option>`).join('')}</datalist>
+            <datalist id="dl-prod-${tipo}">${productos.filter((p) => p.activo && p.tipo === tipo).map((p) => `<option value="${esc(p.nombre)}">${usd(Number(p.precioLista))}</option>`).join('')}</datalist>` : ''}
             <button type="button" class="btn" data-add-free="${tipo}">+ Ítem libre</button>
         </div>
     </section>`;
@@ -690,7 +686,7 @@ async function openQuote(id, preset = {}, dealId = null) {
 
     const render = () => {
         d.innerHTML = `<div class="qe">
-            <header class="qe-head"><h2>${ed.id ? `Cotización N° ${quoteNo(ed.numero)}` : 'Nueva cotización'}</h2>
+            <header class="qe-head"><h2>${ed.id ? `Cotización ${quoteLabel(ed.id, ed.numero)}` : 'Nueva cotización'}</h2>
                 <button type="button" class="icon-btn" data-act="close" aria-label="Cerrar"><svg class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
             <div class="qe-body">
                 <div class="qe-main">
@@ -823,7 +819,7 @@ async function openQuote(id, preset = {}, dealId = null) {
             const isNew = !ed.id;
             Object.assign(ed, { id: saved.id, numero: saved.numero });
             if (isNew && ed.dealId) await api('PUT', `/api/deals/${ed.dealId}`, { quote_id: saved.id });
-            toast(`Cotización N° ${quoteNo(saved.numero)} guardada`);
+            toast(`Cotización ${quoteLabel(saved.id, saved.numero)} guardada`);
             if (isNew) rerenderKeepScroll();
             return saved;
         } finally {
@@ -854,11 +850,11 @@ async function openQuote(id, preset = {}, dealId = null) {
             case 'pdf': { const saved = await save(); await downloadQuotePdf(saved); break; }
             case 'dup-option': {
                 const copy = await api('POST', `/api/cotizador/cotizaciones/${ed.id}/duplicar?opcion=true`);
-                toast(`Opción creada: N° ${quoteNo(copy.numero)}`);
+                toast(`Opción creada: ${quoteLabel(copy.id, copy.numero)}`);
                 await openQuote(copy.id); break;
             }
             case 'delete':
-                if (await confirmBox(`¿Borrar la cotización N° ${quoteNo(ed.numero)}? También desaparece de RRHH.`)) {
+                if (await confirmBox(`¿Borrar la cotización ${quoteLabel(ed.id, ed.numero)}?${isRrhhQuote(ed.id) ? ' También desaparece de RRHH.' : ''}`)) {
                     await api('DELETE', `/api/cotizador/cotizaciones/${ed.id}`); d.close(); toast('Cotización borrada');
                 }
                 break;
@@ -872,7 +868,7 @@ async function openQuote(id, preset = {}, dealId = null) {
 // PDF: se baja como archivo (en el teléfono, abrir una pestaña después de esperar al servidor lo bloquea el navegador)
 async function downloadQuotePdf(c) {
     const last = localStorage.getItem('cotizador.dolar') || '';
-    const v = await formBox(`PDF de la cotización N° ${quoteNo(c.numero)}`, [
+    const v = await formBox(`PDF de la cotización ${quoteLabel(c.id, c.numero)}`, [
         { name: 'moneda', label: 'Moneda', type: 'select', options: [['USD', 'Dólares'], ['ARS', 'Pesos']] },
         { name: 'dolar', label: 'Dólar (solo para pesos)', type: 'number' }
     ], { moneda: 'USD', dolar: last });
